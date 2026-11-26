@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Expense summary</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="node_modules/dialkit/dist/vanilla/styles.css" />
+  <link rel="stylesheet" href="styles.css?v=beam7" />
+</head>
+<body>
+  <main class="page">
+    <!-- Wraps the card so the detached chat dock can hang below it without
+         moving the card (the dock is out of flow). -->
+    <div class="card-stack">
+    <section class="card" data-state="collapsed" aria-labelledby="card-title">
+      <div class="card__header">
+        <h1 class="card__title" id="card-title">Expense summary</h1>
+        <button
+          class="card__toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="card-details"
+          aria-label="Show expense details"
+        >
+          <img src="assets/plus-sign.svg" width="16" height="16" alt="" />
+        </button>
+      </div>
+
+      <div class="card__body" id="card-details" inert>
+        <div class="card__summary">
+          <!-- Streaming text (transitions.dev): script.js wraps each word in a
+               .t-stream-w span and resolves the text line by line. -->
+          <!-- data-icons: "icons" | "none" (panel → Text Icons) shows or hides
+               the leading icon in each highlighted phrase. -->
+          <p class="card__summary-text t-stream" data-icons="icons">
+            <span class="ref" data-detail="submitter" tabindex="0"><span class="t-stream-w ref__icon"><img src="assets/person.svg" width="14" height="14" alt="" /></span>Alex Morgan</span> submitted an expense of
+            <span class="ref" data-detail="amount" tabindex="0"><span class="t-stream-w ref__icon"><img src="assets/banknote.svg" width="14" height="14" alt="" /></span>$148.50</span> for
+            <span class="ref" data-detail="purpose" tabindex="0"><span class="t-stream-w ref__icon"><img src="assets/dining.svg" width="14" height="14" alt="" /></span>dinner.</span>
+            Expense meets company policy requirements, has a
+            <span class="ref ref--attachment" data-detail="receipt" tabindex="0"><span class="t-stream-w ref__icon"><img src="assets/receipt-dark.svg" width="14" height="14" alt="" /></span>receipt</span>
+            attached, and is ready for approval.
+          </p>
+        </div>
+
+        <!-- Right-aligned, 12px apart. The trailing x fades in without
+             resizing the chip. -->
+        <div class="card__chips">
+          <button
+            class="chip chip--toggle chip--policy"
+            type="button"
+            aria-expanded="false"
+            aria-controls="policy-details"
+          >
+            <img src="assets/policy.svg" width="14" height="14" alt="" />
+            Policy
+            <span class="chip__trail" data-state="a" aria-hidden="true">
+              <span class="chip__trail-icon">
+                <img class="chip__close" src="assets/plus-sign.svg" width="14" height="14" alt="" />
+              </span>
+            </span>
+          </button>
+
+          <button
+            class="chip chip--toggle chip--ai"
+            type="button"
+            aria-expanded="false"
+            aria-controls="ask-ai"
+          >
+            <img src="assets/sparkle.svg" width="14" height="14" alt="" />
+            Ask AI
+            <span class="chip__trail" data-state="a" aria-hidden="true">
+              <span class="chip__trail-icon">
+                <img class="chip__close" src="assets/plus-sign.svg" width="14" height="14" alt="" />
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <!-- Opened by the Policy chip. 2 guests (see receipt) → $74.25 per person. -->
+        <dl class="policy" id="policy-details" hidden>
+          <div class="policy__row"><dt>Policy:</dt><dd>Meals &amp; Entertainment</dd></div>
+          <div class="policy__row"><dt>Limit:</dt><dd>$75.00 per person</dd></div>
+          <div class="policy__row"><dt>This expense:</dt><dd>$74.25 per person</dd></div>
+          <div class="policy__row"><dt>Receipt:</dt><dd>Required · Attached</dd></div>
+        </dl>
+
+        <!-- Opened by the Ask AI chip. Answers come from local, canned
+             responses about this expense (script.js → answerFor). -->
+        <section class="chat" id="ask-ai" aria-label="Ask AI about this expense" hidden>
+          <!-- Libraries.dev border-beam (md, light, yellow/orange), ported to CSS. -->
+          <span class="chat-beam" aria-hidden="true">
+            <span class="chat-beam__bloom"></span>
+          </span>
+          <div class="chat__log" role="log" aria-live="polite"></div>
+          <form class="chat__form">
+            <input
+              class="chat__input"
+              type="text"
+              placeholder="Ask about this expense…"
+              aria-label="Ask about this expense"
+              autocomplete="off"
+            />
+            <button class="chat__send" type="submit" aria-label="Send">
+              <img src="assets/arrow-up-right.svg" width="9.33288" height="9.33311" alt="" />
+            </button>
+          </form>
+        </section>
+      </div>
+    </section>
+
+    <!-- Detached chat layout: script.js moves .chat in here (panel → Chat Layout). -->
+    <div class="chat-dock" hidden>
+      <span class="chat-beam" aria-hidden="true">
+        <span class="chat-beam__bloom"></span>
+      </span>
+    </div>
+    </div>
+  </main>
+
+  <!-- Detail popover, shared by every .ref; script.js fills and positions it. -->
+  <div class="popover" id="detail-popover" role="tooltip" aria-hidden="true"></div>
+
+  <!-- Receipt attachment preview, cloned into the popover for the Receipt chip.
+       Figures match the expense: $126.00 + $10.08 tax + $12.42 tip = $148.50. -->
+  <template id="receipt-template">
+    <div class="attachment__preview">
+      <div class="receipt" aria-label="Receipt preview">
+        <div class="receipt__header">
+          <p class="receipt__brand">THE KEG</p>
+          <p>Steakhouse + Bar</p>
+          <p>320 Market St · Toronto, ON</p>
+          <p>(416) 555-0182</p>
+        </div>
+        <div class="receipt__meta">
+          <span>11/18/2026</span><span>10:27 AM</span>
+        </div>
+        <div class="receipt__meta">
+          <span>Table 12 · Guests 2</span><span>Server: Dana</span>
+        </div>
+        <ul class="receipt__items">
+          <li><span>1 Prime Rib 12oz</span><span>46.00</span></li>
+          <li><span>1 Top Sirloin 8oz</span><span>38.00</span></li>
+          <li><span>1 Caesar Salad</span><span>14.00</span></li>
+          <li><span>2 Sparkling Water</span><span>12.00</span></li>
+          <li><span>1 Keg Mud Pie</span><span>16.00</span></li>
+        </ul>
+        <ul class="receipt__totals">
+          <li><span>Subtotal</span><span>126.00</span></li>
+          <li><span>HST 8%</span><span>10.08</span></li>
+          <li><span>Tip</span><span>12.42</span></li>
+          <li class="receipt__total"><span>TOTAL</span><span>$148.50</span></li>
+        </ul>
+        <p class="receipt__paid">VISA ••4821 · APPROVED</p>
+      </div>
+    </div>
+    <div class="attachment__footer">
+      <p class="attachment__name">Attachedreceipt.pdf</p>
+      <button class="attachment__open" type="button">
+        Open
+        <span class="attachment__open-icon">
+          <img src="assets/arrow-up-right.svg" width="9.33288" height="9.33311" alt="" />
+        </span>
+      </button>
+    </div>
+  </template>
+
+  <script src="node_modules/motion/dist/motion.js"></script>
+  <script src="node_modules/dialkit/dist/vanilla/browser.global.js"></script>
+  <script src="script.js?v=beam7"></script>
+</body>
+</html>

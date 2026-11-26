@@ -1,0 +1,25 @@
+{
+  "name": "expense-summary",
+  "version": "1.0.0",
+  "description": "",
+  "main": "script.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Eniolaremusa/Expense-summary.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Eniolaremusa/Expense-summary/issues"
+  },
+  "homepage": "https://github.com/Eniolaremusa/Expense-summary#readme",
+  "dependencies": {
+    "dialkit": "^2.2.1",
+    "motion": "^14.14.0"
+  }
+}

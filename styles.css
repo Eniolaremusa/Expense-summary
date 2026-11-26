@@ -1,0 +1,1133 @@
+:root {
+  --color-bg: #f7f6f5;
+  --color-surface: #ffffff;
+  --color-border: #e6e2de;
+  --color-text: #161313;
+  --color-text-muted: #67635e;
+  --color-button: #6a605a;
+  --color-button-hover: #4f4741;
+  --shadow-card: 0 0 3px 1px rgba(57, 57, 57, 0.04);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Streaming text (transitions.dev). --stream-fade and --stream-blur are
+     overridden on .t-stream from the DialKit panel; these are fallbacks. */
+  --stream-fade: 500ms;
+  --stream-blur: 1px;
+  --stream-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Hover highlight + detail popover (popover tokens from transitions.dev's
+     menu dropdown; overridden from the DialKit panel). */
+  --color-highlight: #ffe1a8;
+  --popover-open-dur: 250ms;
+  --popover-close-dur: 150ms;
+  --popover-pre-scale: 0.88;
+  --popover-blur: 1.5px;
+  --popover-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+/* Leave room for the DialKit panel (top-right) so it never covers the card. */
+@media (min-width: 900px) {
+  .has-tuning-panel .page {
+    padding-right: 320px;
+  }
+}
+
+/* ---------- Card ----------
+   One element morphs between both states. Size, header padding, button colour
+   and the body fade are animated from script.js (Motion), tuned via DialKit.
+   The values below are the collapsed starting state. */
+
+.card {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+/* While the card is still expanding, its content ignores the pointer, so
+   phrases and chips sliding under a resting cursor don't flash hover
+   highlights or open the popover. script.js clears it when the card settles. */
+.card[data-settling] .card__body {
+  pointer-events: none;
+}
+
+.card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 8px 8px 8px 16px;
+}
+
+.card__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.17px;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.card__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--color-button);
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+/* Rotated 45° by script.js so the plus becomes an x. */
+.card__toggle img {
+  display: block;
+}
+
+.card__toggle:active {
+  transform: scale(0.95);
+}
+
+.card__toggle:focus-visible,
+.chip:focus-visible {
+  outline: 2px solid var(--color-button);
+  outline-offset: 2px;
+}
+
+/* Laid out at its final width and taken out of flow, so the text never
+   reflows while the card's size animates — the card simply reveals it. */
+.card__body {
+  position: absolute;
+  top: 44px; /* header height: 28px button + 16px vertical padding */
+  left: 0;
+  width: min(518px, calc(100vw - 34px));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  opacity: 0;
+}
+
+.card__summary {
+  padding: 14px;
+  background: var(--color-bg);
+  border-radius: 12px;
+}
+
+.card__summary-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: -0.16px;
+  color: var(--color-text-muted);
+}
+
+.ref,
+.ref .t-stream-w {
+  font-weight: 500;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-position: from-font;
+  text-decoration-skip-ink: none;
+}
+
+/* Hover treatment: a highlighter stroke sweeps in left-to-right as the
+   underline fades out and the text darkens. Leaving retracts it, faster.
+   The fill is a background-image so its width can animate; vertical padding
+   brings it to the full 21px line, and horizontal padding is cancelled by
+   negative margin so nothing shifts. Timings come from the DialKit panel. */
+.ref {
+  --highlight-in: 260ms;
+  --highlight-out: 160ms;
+  --highlight-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  padding: 1.4px 2px;
+  margin: 0 -2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background-image: linear-gradient(var(--color-highlight), var(--color-highlight));
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 0% 100%;
+  cursor: default;
+  outline: none;
+  transition:
+    background-size var(--highlight-out) var(--highlight-ease),
+    text-decoration-color var(--highlight-out) ease;
+}
+
+/* Words keep their streaming transitions and add the hover colour changes. */
+.ref .t-stream-w {
+  transition:
+    opacity var(--stream-fade) var(--stream-ease),
+    filter var(--stream-fade) var(--stream-ease),
+    color var(--highlight-out) ease,
+    text-decoration-color var(--highlight-out) ease;
+}
+
+.ref.is-active,
+.ref:focus-visible {
+  background-size: 100% 100%;
+  text-decoration-color: transparent;
+  transition:
+    background-size var(--highlight-in) var(--highlight-ease),
+    text-decoration-color var(--highlight-in) ease;
+}
+
+.ref.is-active .t-stream-w,
+.ref:focus-visible .t-stream-w {
+  color: #000;
+  text-decoration-color: transparent;
+  transition:
+    opacity var(--stream-fade) var(--stream-ease),
+    filter var(--stream-fade) var(--stream-ease),
+    color var(--highlight-in) ease,
+    text-decoration-color var(--highlight-in) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ref:hover {
+    background-size: 100% 100%;
+    text-decoration-color: transparent;
+    transition:
+      background-size var(--highlight-in) var(--highlight-ease),
+      text-decoration-color var(--highlight-in) ease;
+  }
+
+  .ref:hover .t-stream-w {
+    color: #000;
+    text-decoration-color: transparent;
+    transition:
+      opacity var(--stream-fade) var(--stream-ease),
+      filter var(--stream-fade) var(--stream-ease),
+      color var(--highlight-in) ease,
+      text-decoration-color var(--highlight-in) ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ref,
+  .ref:hover,
+  .ref.is-active,
+  .ref:focus-visible {
+    transition: none !important;
+  }
+}
+
+/* ---------- Detail popover ----------
+   Grows out of the hovered text: transform-origin is set by script.js to the
+   trigger's position, so it scales from where the pointer is. */
+.popover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: 0 0 3px 1px rgba(57, 57, 57, 0.03);
+  opacity: 0;
+  transform: scale(var(--popover-pre-scale));
+  filter: blur(var(--popover-blur));
+  visibility: hidden;
+  pointer-events: none;
+  /* Close rule: fast, then hide once the fade is done. */
+  transition:
+    opacity var(--popover-close-dur) var(--popover-ease),
+    transform var(--popover-close-dur) var(--popover-ease),
+    filter var(--popover-close-dur) var(--popover-ease),
+    visibility 0s linear var(--popover-close-dur);
+}
+
+.popover.is-open {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity var(--popover-open-dur) var(--popover-ease),
+    transform var(--popover-open-dur) var(--popover-ease),
+    filter var(--popover-open-dur) var(--popover-ease),
+    visibility 0s;
+}
+
+/* Moving between triggers while open: swap in place, no replayed entrance. */
+.popover.is-instant {
+  transition: none;
+}
+
+.popover__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.15px;
+  color: var(--color-text);
+}
+
+.popover__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.popover__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--color-bg);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: -0.14px;
+  white-space: nowrap;
+}
+
+.popover__row dt {
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.popover__row dd {
+  margin: 0;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Receipt attachment popover ---------- */
+
+.popover--attachment {
+  height: 200px;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+/* The receipt sheet peeks out of this tray and is clipped at the bottom. */
+.attachment__preview {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 24px 24px 0;
+  background: #f2f0ee;
+  border-top: 1px solid #eaece6;
+}
+
+.receipt {
+  min-height: 213px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #eaece6;
+  border-radius: 15px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 7px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: #4a4440;
+}
+
+.receipt p {
+  margin: 0;
+}
+
+.receipt__header {
+  text-align: center;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed #d9d4cf;
+}
+
+.receipt__brand {
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: #161313;
+}
+
+.receipt__meta,
+.receipt__items li,
+.receipt__totals li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.receipt__items,
+.receipt__totals {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px dashed #d9d4cf;
+}
+
+.receipt__total {
+  margin-top: 2px;
+  font-weight: 700;
+  color: #161313;
+}
+
+.receipt__paid {
+  margin-top: 6px !important;
+  text-align: center;
+  color: #8a827c;
+}
+
+.attachment__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 12px;
+  background: var(--color-surface);
+  border-top: 1px solid #eaece6;
+}
+
+.attachment__name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.14px;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.attachment__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* Figma's 4/8/4/12 padding with the 1px border drawn inside it. */
+  padding: 3px 7px 3px 11px;
+  background: var(--color-surface);
+  border: 1px solid #eaece6;
+  border-radius: 100px;
+  box-shadow: 0 0 3px 1px rgba(57, 57, 57, 0.04);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.13px;
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.attachment__open:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .attachment__open:hover {
+    background-color: var(--color-bg);
+  }
+}
+
+/* 16px icon box with the arrow inset as in the Figma component. */
+.attachment__open-icon {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.attachment__open-icon img {
+  position: absolute;
+  inset: 20.83% 20.84% 20.83% 20.83%;
+  display: block;
+}
+
+/* Chips hold a pressed look while their section is open. */
+.chip[aria-expanded="true"] {
+  background-color: #f2f0ee;
+  border-color: #d9d4cf;
+}
+
+.chip--ai[aria-expanded="true"] {
+  background-color: var(--color-button-hover);
+  border-color: transparent;
+}
+
+/* The x is the plus icon turned 45°. */
+.chip__close {
+  display: block;
+  transform: rotate(45deg);
+}
+
+/* The plus icon is white; darken it on the white outlined chips. */
+.chip:not(.chip--ai) .chip__close {
+  filter: brightness(0);
+}
+
+/* Toggle chips (Policy, Ask AI): closed, the chip has its normal balanced
+   11px right padding and no slot for the x. Opening grows the slot 0 → 14px
+   (cancelling the 4px flex gap while closed) and eases the right padding
+   11 → 7px, so the x ends up 7px from the edge to match the left inset.
+   Width, padding and the x's fade/scale/blur share one duration so the
+   growth reads as part of the icon swap, and the sibling chip glides
+   rather than jumps. Net growth: 14px. */
+.chip--toggle {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    padding-right var(--chip-x-dur, 250ms) var(--ease-out);
+}
+
+.chip--toggle[aria-expanded="true"] {
+  padding-right: 7px;
+}
+
+/* Highlighted phrases can lead with an inline icon, part of the phrase (it
+   gets the highlight too). Panel → Text Icons switches them off. */
+.ref__icon {
+  margin-right: 3px;
+  vertical-align: -2px;
+}
+
+.card__summary-text[data-icons="none"] .ref__icon {
+  display: none;
+}
+
+.ref__icon img {
+  display: block;
+}
+
+.chip__trail {
+  --icon-swap-dur: 250ms;
+  --icon-swap-blur: 2px;
+  --icon-swap-start-scale: 0.25;
+  --icon-swap-ease: ease-in-out;
+
+  /* Flex (not grid) so the 14px icon stays centred while the slot is
+     narrower than it — it's revealed from the middle as the slot opens. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 0;
+  height: 14px;
+  margin-left: -4px; /* cancels the chip's gap while the slot is empty */
+  overflow: hidden;
+  transition:
+    width var(--icon-swap-dur) var(--ease-out),
+    margin-left var(--icon-swap-dur) var(--ease-out);
+}
+
+.chip__trail[data-state="b"] {
+  width: 14px;
+  margin-left: 0;
+}
+
+.chip__trail-icon {
+  display: block;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  filter: blur(var(--icon-swap-blur));
+  transform: scale(var(--icon-swap-start-scale));
+  transition:
+    opacity var(--icon-swap-dur) var(--icon-swap-ease),
+    filter var(--icon-swap-dur) var(--icon-swap-ease),
+    transform var(--icon-swap-dur) var(--icon-swap-ease);
+}
+
+.chip__trail[data-state="b"] .chip__trail-icon {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip__trail,
+  .chip__trail-icon,
+  .chip--toggle {
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-icon-swap .t-icon {
+    transition: none !important;
+  }
+}
+
+/* ---------- Policy details (opened by the Policy chip) ----------
+   16px below the chips (the body's flex gap) and 28px above the card's
+   bottom edge (12px here + the body's 16px padding), as in Figma. */
+.policy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 12px;
+}
+
+.policy[hidden] {
+  display: none;
+}
+
+.policy__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.14px;
+  white-space: nowrap;
+}
+
+.policy__row dt {
+  color: var(--color-text);
+}
+
+.policy__row dd {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Ask AI chat (opened by the Ask AI chip) ----------
+   Two layouts, switched from the panel:
+   - Attached: inside the card, straight on its white surface (no stroke).
+   - Detached: in .chat-dock, its own card 12px below the main one.
+   Radii follow the card's system — 16px cards, 12px inner surfaces (field,
+   bubbles), 8px square buttons (header toggle, send), pills for chips. */
+.chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 16px;
+}
+
+.card-stack {
+  position: relative;
+  isolation: isolate;
+}
+
+.card {
+  z-index: 1; /* the dock slides out from behind it */
+}
+
+.chat-dock {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  right: 0;
+  z-index: 0;
+  /* Clips content while its height animates, but leaves room outside for
+     the beam's glow (the glow is the dock's only coloured light). */
+  overflow: clip;
+  overflow-clip-margin: 24px;
+  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+}
+
+.chat-dock[hidden] {
+  display: none;
+}
+
+.chat[hidden] {
+  display: none;
+}
+
+/* Detached layout: the dock is the card, so hide the inner chat beam. */
+.chat-dock .chat {
+  overflow: visible;
+  border-radius: 0;
+}
+
+.chat-dock .chat .chat-beam {
+  display: none;
+}
+
+.chat > :not(.chat-beam),
+.chat-dock > :not(.chat-beam) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Chat border beam (Libraries.dev border-beam, sunset, ported to CSS)
+   Light only on the border and outside it — nothing tints the chat itself.
+   Layers, bottom to top (all inside .chat-beam's own stacking context):
+   1. __bloom — the coloured ring, blurred, glowing both ways across the edge.
+   2. ::before — an opaque surface-coloured fill of the frame, covering the
+      inner half of the bloom so the glow only shows outside.
+   3. ::after — the hairline stroke.
+   Two lights: an ambient ring of all four colours drifting slowly, and a
+   brighter streak (yellow tail → pink head) circling at Libraries.dev's pace.
+   Colours, intensity, glow size and speeds come from the panel (Beam). */
+
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: true;
+}
+
+@property --beam-drift {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: true;
+}
+
+:root {
+  /* Defaults; the panel overrides these on :root. */
+  --beam-1: #ffc83d; /* yellow */
+  --beam-2: #ff8a1f; /* orange */
+  --beam-3: #ff4f2e; /* coral red */
+  --beam-4: #ff3d8b; /* pink */
+  --beam-speed: 2.6s; /* one lap of the streak */
+  --beam-drift-speed: 9s; /* one lap of the ambient colours */
+  --beam-strength: 1.5; /* intensity multiplier */
+  --beam-glow: 10px; /* bloom blur radius */
+  --beam-stroke: 1px; /* hairline stroke width */
+  --beam-glow-width: 6px; /* width of the ring the soft glow is blurred from */
+}
+
+.chat-beam {
+  --beam-ambient: conic-gradient(
+    from var(--beam-drift),
+    color-mix(in oklab, var(--beam-1) 50%, transparent),
+    color-mix(in oklab, var(--beam-2) 50%, transparent),
+    color-mix(in oklab, var(--beam-3) 50%, transparent),
+    color-mix(in oklab, var(--beam-4) 50%, transparent),
+    color-mix(in oklab, var(--beam-2) 50%, transparent),
+    color-mix(in oklab, var(--beam-1) 50%, transparent)
+  );
+  --beam-streak: conic-gradient(
+    from var(--beam-angle),
+    transparent 0%,
+    transparent 58%,
+    color-mix(in oklab, var(--beam-1) 60%, transparent) 68%,
+    var(--beam-2) 76%,
+    var(--beam-3) 82%,
+    var(--beam-4) 86%,
+    transparent 92%,
+    transparent 100%
+  );
+
+  position: absolute;
+  inset: 0;
+  z-index: 0; /* own stacking context: the layers below can't escape it */
+  border-radius: inherit;
+  pointer-events: none;
+  animation:
+    beam-spin var(--beam-speed) linear infinite,
+    beam-drift var(--beam-drift-speed) linear infinite;
+}
+
+/* Attached chat: the frame sits 8px outside the chat so the bubbles and the
+   field don't touch the light; the outer glow fits in the card's padding. */
+.chat > .chat-beam {
+  inset: -8px;
+  border-radius: 24px; /* the chat's 16px corner + 8px */
+}
+
+/* Detached: the dock is the frame (drawn over its 1px border). */
+.chat-dock > .chat-beam {
+  inset: -1px;
+}
+
+.chat-beam::before,
+.chat-beam::after,
+.chat-beam__bloom {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* 1. Bloom: the ring, blurred. Only its outer half survives layer 2. */
+.chat-beam__bloom {
+  z-index: 0;
+  /* A ring centred on the border; only its outer half shows. */
+  inset: calc(var(--beam-glow-width) / -2);
+  padding: var(--beam-glow-width);
+  background: var(--beam-streak), var(--beam-ambient);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  filter: blur(var(--beam-glow)) saturate(1.4);
+  opacity: min(1, calc(0.55 * var(--beam-strength)));
+}
+
+/* 2. Surface fill: hides the bloom's inner half so the chat stays clean. */
+.chat-beam::before {
+  z-index: 1;
+  background: var(--color-surface);
+}
+
+/* 3. Hairline stroke: the streak over a faint ambient ring. */
+.chat-beam::after {
+  z-index: 2;
+  padding: var(--beam-stroke);
+  background: var(--beam-streak), var(--beam-ambient);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  filter: saturate(1.2);
+  opacity: calc(0.6 * var(--beam-strength));
+}
+
+@keyframes beam-spin {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+@keyframes beam-drift {
+  to {
+    --beam-drift: 360deg;
+  }
+}
+
+/* Reduced motion: keep the glow, stop both lights. */
+@media (prefers-reduced-motion: reduce) {
+  .chat-beam {
+    animation: none;
+    --beam-angle: 300deg;
+  }
+}
+
+.chat__log {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Still scrolls (wheel, touch, keyboard); just no visible scrollbar. */
+  scrollbar-width: none;
+}
+
+.chat__log::-webkit-scrollbar {
+  display: none;
+}
+
+.chat__log:empty {
+  display: none;
+}
+
+.msg {
+  display: flex;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: -0.14px;
+}
+
+.msg p {
+  margin: 0;
+}
+
+.msg--user {
+  justify-content: flex-end;
+}
+
+.msg--user p {
+  max-width: 80%;
+  padding: 8px 12px;
+  background: #eceae7;
+  border-radius: 12px;
+  color: var(--color-text);
+  transform-origin: 100% 100%;
+}
+
+.msg--ai {
+  align-items: center;
+  color: var(--color-text);
+}
+
+.msg__avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  background: var(--color-highlight);
+  border-radius: 6px; /* the 8px button corner, scaled to 20px */
+}
+
+.msg__avatar img {
+  display: block;
+  filter: brightness(0);
+}
+
+/* Same surface as the summary box: soft fill, 12px corners, no border. */
+.chat__form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  background: var(--color-bg);
+  border-radius: 16px; /* concentric with the beam frame (24px, 8px out) */
+  box-shadow: inset 0 0 0 1px transparent;
+  transition: box-shadow 150ms ease;
+}
+
+.chat__form:focus-within {
+  box-shadow: inset 0 0 0 1px #d9d4cf;
+}
+
+.chat__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: -0.14px;
+  color: var(--color-text);
+}
+
+.chat__input::placeholder {
+  color: #9a928c;
+}
+
+.chat__send {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px; /* concentric with the 16px field, 6px in */
+  background: var(--color-button);
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    opacity 150ms ease;
+}
+
+/* The arrow icon is up-right and dark; point it up and make it white. */
+.chat__send img {
+  display: block;
+  transform: rotate(-45deg);
+  filter: brightness(0) invert(1);
+}
+
+.chat__send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.chat__send:not(:disabled):active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chat__send:not(:disabled):hover {
+    background-color: var(--color-button-hover);
+  }
+}
+
+/* Shimmer text (transitions.dev) for the "thinking" line. */
+.t-shimmer {
+  --shimmer-dur: 2000ms;
+  --shimmer-base: #9a928c;
+  --shimmer-highlight: #161313;
+  --shimmer-band: 400%;
+  --shimmer-ease: linear;
+
+  position: relative;
+  display: inline-block;
+  color: var(--shimmer-base);
+}
+
+.t-shimmer::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 40%,
+    var(--shimmer-highlight) 50%,
+    transparent 60%,
+    transparent 100%
+  );
+  background-size: var(--shimmer-band) 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: t-shimmer var(--shimmer-dur) var(--shimmer-ease) infinite;
+}
+
+@keyframes t-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-shimmer::before {
+    animation: none !important;
+  }
+
+  .popover,
+  .popover.is-open {
+    transform: none;
+    filter: none;
+    transition-property: opacity, visibility;
+  }
+}
+
+/* ---------- Streaming text (transitions.dev) ----------
+   Words are inline-block so each one fades and blurs as its own box while
+   wrapping exactly like plain text. Underlines don't pass into inline-blocks,
+   so .ref words carry their own (above). */
+.t-stream-w {
+  display: inline-block;
+  opacity: 0;
+  filter: blur(var(--stream-blur));
+  transition:
+    opacity var(--stream-fade) var(--stream-ease),
+    filter var(--stream-fade) var(--stream-ease);
+}
+
+.t-stream-w.is-in {
+  opacity: 1;
+  filter: blur(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-stream-w {
+    transition: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+  }
+}
+
+/* ---------- CTAs ----------
+   12px apart: Policy (white outlined chip), then Ask AI (filled brown chip).
+   Right-aligned by default; the panel can switch them left. The receipt lives
+   in the summary text instead. */
+.card__chips {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+/* Panel → CTA Alignment. */
+.card__chips[data-align="left"] {
+  justify-content: flex-start;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* Figma's 4/12/4/8 padding with the 1px border drawn inside it. */
+  padding: 3px 11px 3px 7px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 100px;
+  box-shadow: 0 0 3px 0 rgba(57, 57, 57, 0.06);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.13px;
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.chip--ai {
+  background: var(--color-button);
+  border-color: transparent;
+  box-shadow: none;
+  color: #fff;
+}
+
+.chip img {
+  display: block;
+}
+
+/* Press feedback: 2.55% shrink (15% gentler than the original 3%). */
+.chip:active {
+  transform: scale(0.9745);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card__toggle:hover,
+  .chip--ai:hover {
+    background-color: var(--color-button-hover);
+  }
+
+  .chip:not(.chip--ai):hover {
+    background-color: var(--color-bg);
+  }
+}
