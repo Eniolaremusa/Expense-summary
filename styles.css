@@ -1,5 +1,8 @@
 :root {
   --color-bg: #f7f6f5;
+  /* The page behind the card (panel → Canvas). Separate from --color-bg,
+     which also fills surfaces inside the card. */
+  --color-canvas: var(--color-bg);
   --color-surface: #ffffff;
   --color-border: #e6e2de;
   --color-text: #161313;
@@ -38,7 +41,7 @@ body {
 }
 
 body {
-  background: var(--color-bg);
+  background: var(--color-canvas);
   font-family: "Inter", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -729,13 +732,13 @@ body {
   --beam-1: #ffc83d; /* yellow */
   --beam-2: #ff8a1f; /* orange */
   --beam-3: #ff4f2e; /* coral red */
-  --beam-4: #ff3d8b; /* pink */
-  --beam-speed: 2.6s; /* one lap of the streak */
-  --beam-drift-speed: 9s; /* one lap of the ambient colours */
-  --beam-strength: 1.5; /* intensity multiplier */
-  --beam-glow: 10px; /* bloom blur radius */
-  --beam-stroke: 1px; /* hairline stroke width */
-  --beam-glow-width: 6px; /* width of the ring the soft glow is blurred from */
+  --beam-4: #ff8a1f; /* head */
+  --beam-speed: 2.7s; /* one lap of the streak */
+  --beam-drift-speed: 6.5s; /* one lap of the ambient colours */
+  --beam-strength: 0.95; /* intensity multiplier */
+  --beam-glow: 11px; /* bloom blur radius */
+  --beam-stroke: 2px; /* stroke width */
+  --beam-glow-width: 1px; /* width of the ring the soft glow is blurred from */
 }
 
 .chat-beam {

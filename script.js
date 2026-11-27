@@ -162,6 +162,22 @@ function streamLines(startSeconds, gapSeconds) {
 
 /* ---------- Tuning panel ---------- */
 
+// Beam palettes, tail → head (panel → Beam → Palette). All warm; only
+// Sunset has pink. Picking one fills the four colour pickers.
+const BEAM_PALETTES = {
+  sunset: ["#ffc83d", "#ff8a1f", "#ff4f2e", "#ff3d8b"],
+  amberEmber: ["#ffd24a", "#ffab2e", "#f2702a", "#e0481c"],
+  goldenHour: ["#ffe08a", "#ffc46b", "#ff9e6d", "#ff7a59"],
+  citrusSun: ["#fff07a", "#ffd23f", "#ffb000", "#ff8c00"],
+  honeyTerracotta: ["#ffd666", "#f5b041", "#e07a4f", "#c25a3c"],
+  // Beyond yellow/orange: reds, wine, plum and metal — still warm, no pink.
+  crimsonFlame: ["#ffb347", "#ff5e3a", "#e0193a", "#9d0b28"],
+  plumDusk: ["#ffc857", "#e9724c", "#c5283d", "#6a2c70"],
+  burgundyVelvet: ["#f4a259", "#bc4b51", "#8c2f39", "#461220"],
+  copperBronze: ["#ffe2a8", "#e8a65d", "#cc6f3d", "#8f3b1f"],
+};
+const BEAM_SLOTS = ["tail", "warm", "deep", "head"];
+
 createDialRoot({ position: "top-right" });
 document.body.classList.add("has-tuning-panel");
 
@@ -176,7 +192,7 @@ const dial = createDialKit(
         { value: "attached", label: "Attached" },
         { value: "detached", label: "Detached" },
       ],
-      default: "attached",
+      default: "detached",
     },
     textIcons: {
       type: "select",
@@ -184,7 +200,15 @@ const dial = createDialKit(
         { value: "icons", label: "With icons" },
         { value: "none", label: "No icons" },
       ],
-      default: "icons",
+      default: "none",
+    },
+    canvas: {
+      type: "select",
+      options: [
+        { value: "warm", label: "Warm grey" },
+        { value: "white", label: "White" },
+      ],
+      default: "white",
     },
     ctaAlignment: {
       type: "select",
@@ -192,20 +216,37 @@ const dial = createDialKit(
         { value: "right", label: "Right" },
         { value: "left", label: "Left" },
       ],
-      default: "right",
+      default: "left",
     },
     // Chat border beam: colours, intensity and pace. Open by default.
+    // Colours run tail → head along the streak; Head is the deepest.
     beam: {
-      yellow: { type: "color", default: "#ffc83d" },
-      orange: { type: "color", default: "#ff8a1f" },
-      coral: { type: "color", default: "#ff4f2e" },
-      pink: { type: "color", default: "#ff3d8b" },
-      intensity: [1.5, 0, 3, 0.05],
-      glow: [10, 0, 24, 1],
-      stroke: [1, 0.5, 4, 0.5],
-      glowStroke: [6, 1, 20, 1],
-      lap: [2.6, 0.8, 8, 0.1],
-      drift: [9, 2, 30, 0.5],
+      palette: {
+        type: "select",
+        options: [
+          { value: "sunset", label: "Sunset" },
+          { value: "amberEmber", label: "Amber Ember" },
+          { value: "goldenHour", label: "Golden Hour" },
+          { value: "citrusSun", label: "Citrus Sun" },
+          { value: "honeyTerracotta", label: "Honey & Terracotta" },
+          { value: "crimsonFlame", label: "Crimson Flame" },
+          { value: "plumDusk", label: "Plum Dusk" },
+          { value: "burgundyVelvet", label: "Burgundy Velvet" },
+          { value: "copperBronze", label: "Copper & Bronze" },
+          { value: "custom", label: "Custom" },
+        ],
+        default: "custom",
+      },
+      tail: { type: "color", default: "#ffc83d" },
+      warm: { type: "color", default: "#ff8a1f" },
+      deep: { type: "color", default: "#ff4f2e" },
+      head: { type: "color", default: "#ff8a1f" },
+      intensity: [0.95, 0, 3, 0.05],
+      glow: [11, 0, 24, 1],
+      stroke: [2, 0.5, 4, 0.5],
+      glowStroke: [1, 1, 20, 1],
+      lap: [2.7, 0.8, 8, 0.1],
+      drift: [6.5, 2, 30, 0.5],
     },
     expand: {
       duration: [0.45, 0.1, 1.5, 0.01],
@@ -217,7 +258,7 @@ const dial = createDialKit(
     },
     text: {
       lineFade: [0.5, 0.1, 1.5, 0.01],
-      lineGap: [0.3, 0, 1, 0.01],
+      lineGap: [0.15, 0, 1, 0.01],
       lineBlur: [1, 0, 8, 0.5],
     },
     policySection: {
@@ -272,7 +313,30 @@ const dial = createDialKit(
 // Keep the hidden content's resting state and popover tokens in sync with the dials.
 let appliedLayout = null;
 let appliedCtaAlignment = null;
+let appliedPalette = null;
 dial.subscribe((values) => {
+  // Palette menu: choosing a palette fills the pickers (that update re-runs
+  // this listener); editing a picker by hand flips the menu to Custom.
+  document.documentElement.style.setProperty(
+    "--color-canvas",
+    values.canvas === "white" ? "#ffffff" : "var(--color-bg)"
+  );
+  const { beam: b } = values;
+  const preset = BEAM_PALETTES[b.palette];
+  if (b.palette !== appliedPalette) {
+    const firstRun = appliedPalette === null;
+    appliedPalette = b.palette;
+    // On load, keep the saved colours rather than overwriting them.
+    if (preset && !firstRun) {
+      dial.setValues({ beam: Object.fromEntries(BEAM_SLOTS.map((slot, i) => [slot, preset[i]])) });
+      return;
+    }
+  }
+  if (preset && BEAM_SLOTS.some((slot, i) => b[slot].toLowerCase() !== preset[i])) {
+    appliedPalette = "custom";
+    dial.setValue("beam.palette", "custom");
+    return;
+  }
   if (streamBlock.dataset.icons !== values.textIcons) {
     // Icons change how the text wraps, so the open card refits its height.
     streamBlock.dataset.icons = values.textIcons;
@@ -296,10 +360,10 @@ dial.subscribe((values) => {
   const { popover: p, highlight, policySection, debug, beam } = values;
   // Beam colours and pace live on :root so the attached and docked beams share them.
   const root = document.documentElement.style;
-  root.setProperty("--beam-1", beam.yellow);
-  root.setProperty("--beam-2", beam.orange);
-  root.setProperty("--beam-3", beam.coral);
-  root.setProperty("--beam-4", beam.pink);
+  root.setProperty("--beam-1", beam.tail);
+  root.setProperty("--beam-2", beam.warm);
+  root.setProperty("--beam-3", beam.deep);
+  root.setProperty("--beam-4", beam.head);
   root.setProperty("--beam-speed", `${beam.lap * debug.slowMotion}s`);
   root.setProperty("--beam-drift-speed", `${beam.drift * debug.slowMotion}s`);
   root.setProperty("--beam-strength", beam.intensity);
