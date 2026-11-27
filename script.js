@@ -1,5 +1,68 @@
 const { animate } = window.Motion;
-const { createDialRoot, createDialKit } = window.DialKit;
+// The DialKit tuning panel is local-only: the deployed build (build.mjs)
+// doesn't ship it, and this stand-in supplies the same default values
+// with no UI.
+const { createDialRoot, createDialKit } = window.DialKit ?? defaultsOnlyDialKit();
+const hasTuningPanel = Boolean(window.DialKit);
+
+function defaultsOnlyDialKit() {
+  // Resolve a DialKit config to its defaults: [default, min, max, step]
+  // tuples → default; select/colour → default; easing/spring objects as-is;
+  // actions dropped; anything else is a folder.
+  function resolve(config) {
+    const values = {};
+    for (const [key, value] of Object.entries(config)) {
+      if (key.startsWith("_")) continue;
+      if (Array.isArray(value)) values[key] = value[0];
+      else if (value && typeof value === "object") {
+        if (value.type === "action") continue;
+        if ("default" in value) values[key] = value.default;
+        else if (value.type === "easing" || value.type === "spring") values[key] = value;
+        else values[key] = resolve(value);
+      } else values[key] = value;
+    }
+    return values;
+  }
+  return {
+    createDialRoot() {},
+    createDialKit(name, config) {
+      let values = resolve(config);
+      const listeners = new Set();
+      const notify = () => listeners.forEach((listener) => listener(values));
+      const merge = (target, updates) => {
+        for (const [key, value] of Object.entries(updates)) {
+          const nested = value && typeof value === "object" && !Array.isArray(value) && !("type" in value);
+          target[key] = nested ? merge({ ...target[key] }, value) : value;
+        }
+        return target;
+      };
+      return {
+        get values() {
+          return values;
+        },
+        subscribe(listener) {
+          listeners.add(listener);
+          listener(values);
+          return () => listeners.delete(listener);
+        },
+        setValues(updates) {
+          values = merge({ ...values }, updates);
+          notify();
+        },
+        setValue(path, value) {
+          const keys = path.split(".");
+          const updates = {};
+          keys.reduce((node, key, i) => (node[key] = i === keys.length - 1 ? value : {}), updates);
+          this.setValues(updates);
+        },
+        resetValues() {
+          values = resolve(config);
+          notify();
+        },
+      };
+    },
+  };
+}
 
 const EASE_OUT = [0.23, 1, 0.32, 1];
 const HEADER_PADDING = {
@@ -179,7 +242,7 @@ const BEAM_PALETTES = {
 const BEAM_SLOTS = ["tail", "warm", "deep", "head"];
 
 createDialRoot({ position: "top-right" });
-document.body.classList.add("has-tuning-panel");
+if (hasTuningPanel) document.body.classList.add("has-tuning-panel");
 
 const dial = createDialKit(
   "Expense card",
