@@ -337,7 +337,15 @@ const dial = createDialKit(
       replayDemo: { type: "action", label: "Replay demo question" },
       typeSpeed: [0.065, 0.01, 0.2, 0.005],
       bubbleIn: [0.35, 0.05, 0.8, 0.01],
-      thinkingDelay: [0.3, 0, 1.5, 0.05],
+      // How long the chat takes to grow for each new message.
+      grow: [0.35, 0.1, 1, 0.01],
+      // The "Thinking…" line arrives with the question (one growth); its
+      // content fades in this far behind the bubble.
+      thinkingStagger: [0.06, 0, 0.5, 0.01],
+      thinkingIn: [0.385, 0.05, 1, 0.005],
+      // How long it thinks, then the swap to the one-line answer.
+      thinkingFor: [1.6, 0.3, 5, 0.1],
+      answerSwap: [0.3, 0.1, 0.8, 0.01],
       _collapsed: true,
     },
     highlight: {
@@ -763,8 +771,9 @@ for (const [key, section] of Object.entries(SECTIONS)) {
 /* ---------- Ask AI chat ----------
    A mini chat about this expense. On first open it types a one-line demo
    question into the field and stops before sending. Sending a question shows
-   it as a bubble, then a shimmering "Thinking…" line. There's no response yet
-   — the thinking line stays. Timings: "Chat" folder in the panel. */
+   it as a bubble, then a shimmering "Thinking…" line that resolves into a
+   one-line, affirmative answer (canned, from answerFor). Timings: "Chat"
+   folder in the panel. */
 
 const DEMO_QUESTION = "Is this within the per-person limit?";
 
@@ -785,65 +794,181 @@ function updateSend() {
   chatSend.disabled = !chatInput.value.trim();
 }
 
-// Grow whatever holds the chat (the card, or the dock) to fit new messages.
-function resizeToContent() {
-  if (!isExpanded() || openSection !== "chat") return;
-  const { speed, reduce } = chatSettings();
-  const transition = reduce ? { duration: 0 } : { duration: 0.25 * speed, ease: EASE_OUT };
-  if (isDetached()) {
-    const from = chatDock.offsetHeight;
-    chatDock.style.height = "";
-    const to = chatDock.offsetHeight;
-    chatDock.style.height = `${from}px`;
-    sectionAnimations.push(animate(chatDock, { height: [from, to] }, transition));
-  } else {
-    sectionAnimations.push(animate(card, { height: expandedSize().height }, transition));
-  }
-  chatLog.scrollTop = chatLog.scrollHeight;
+/* Growing the chat for a new message. Everything that moves shares one
+   duration and curve (panel → Chat → Grow):
+   - the container (the card, or the detached dock) grows to its new height,
+   - the new row opens from 0 to its height, and the gap above it from 0 too,
+   so the input field glides down with the container's edge instead of
+   dropping first and being caught up with. Heights are measured at their
+   final values (any row still opening is measured fully open). */
+const GROW_EASE = [0.22, 1, 0.36, 1];
+const openingRows = new Set();
+
+function growTransition() {
+  const { grow, speed, reduce } = chatSettings();
+  return reduce ? { duration: 0 } : { duration: grow * speed, ease: GROW_EASE };
 }
 
-function addUserMessage(text) {
+// Run `measure` as if every opening row (and the log's own entrance) had finished.
+function measureSettled(measure) {
+  const saved = [...openingRows].map((row) => [row, row.style.height, row.style.marginTop]);
+  const logMargin = chatLog.style.marginBottom;
+  saved.forEach(([row]) => Object.assign(row.style, { height: "", marginTop: "" }));
+  chatLog.style.marginBottom = "";
+  const result = measure();
+  saved.forEach(([row, height, marginTop]) => Object.assign(row.style, { height, marginTop }));
+  chatLog.style.marginBottom = logMargin;
+  return result;
+}
+
+// Apply `mutate` to the chat, then animate the container from its old height
+// to its new one. Measuring "before" first is what lets the detached dock
+// (height: auto) animate at all.
+function resizeToContent(mutate = () => {}, transition = growTransition()) {
+  const active = isExpanded() && openSection === "chat";
+  const detached = isDetached();
+  const from = detached ? chatDock.offsetHeight : null;
+  mutate();
+  if (!active) return;
+  if (detached) {
+    const to = measureSettled(() => {
+      chatDock.style.height = "";
+      return chatDock.offsetHeight;
+    });
+    chatDock.style.height = `${from}px`;
+    if (to !== from) sectionAnimations.push(animate(chatDock, { height: [from, to] }, transition));
+    else chatDock.style.height = "";
+  } else {
+    sectionAnimations.push(animate(card, { height: measureSettled(() => expandedSize().height) }, transition));
+  }
+}
+
+// Add message rows in one go and open them in step with the container, so
+// a batch (question + "Thinking…") grows the chat once.
+function appendMessages(rows) {
+  const transition = growTransition();
+  const wasEmpty = !chatLog.firstElementChild;
+  resizeToContent(() => chatLog.append(...rows), transition);
+  // The log may already be at its max height: then it scrolls instead.
+  const scrollTarget = measureSettled(() => chatLog.scrollHeight - chatLog.clientHeight);
+  if (transition.duration && isExpanded() && openSection === "chat") {
+    const logGap = parseFloat(getComputedStyle(chatLog).rowGap) || 0;
+    const chatGap = parseFloat(getComputedStyle(chat).rowGap) || 0;
+    const opening = rows.map((row, i) => {
+      const height = row.offsetHeight;
+      const gap = wasEmpty && i === 0 ? 0 : -logGap;
+      // Start pose applied now: Motion writes its first frame a frame later,
+      // which would flash the row at full height.
+      Object.assign(row.style, { overflow: "hidden", height: "0px", marginTop: `${gap}px` });
+      openingRows.add(row);
+      return animate(row, { height: [0, height], marginTop: [gap, 0] }, transition).then(() => {
+        openingRows.delete(row);
+        Object.assign(row.style, { height: "", marginTop: "", overflow: "" });
+      });
+    });
+    // First message: the log itself appears, bringing the gap above the field.
+    if (wasEmpty) {
+      chatLog.style.marginBottom = `${-chatGap}px`;
+      animate(chatLog, { marginBottom: [-chatGap, 0] }, transition);
+      Promise.all(opening).then(() => (chatLog.style.marginBottom = ""));
+    }
+  }
+  if (scrollTarget > chatLog.scrollTop) chatLog.scrollTo({ top: scrollTarget, behavior: transition.duration ? "smooth" : "auto" });
+}
+
+// The question bubble; returns its row and a function that fades it in.
+function userMessage(text) {
   const { bubbleIn, speed, reduce } = chatSettings();
   const row = document.createElement("div");
   row.className = "msg msg--user";
   const bubble = document.createElement("p");
   bubble.textContent = text;
   row.append(bubble);
-  chatLog.append(row);
-  if (!reduce) {
-    Object.assign(bubble.style, { opacity: 0, transform: "translateY(6px) scale(0.96)" });
-    animate(bubble, { opacity: 1, transform: "translateY(0px) scale(1)" }, { duration: bubbleIn * speed, ease: EASE_OUT });
-  }
-  resizeToContent();
+  if (reduce) return { row, reveal() {} };
+  Object.assign(bubble.style, { opacity: 0, transform: "translateY(6px) scale(0.96)" });
+  return {
+    row,
+    reveal: () =>
+      animate(bubble, { opacity: 1, transform: "translateY(0px) scale(1)" }, { duration: bubbleIn * speed, ease: EASE_OUT }),
+  };
 }
 
-// Only the latest question shows "Thinking…"; earlier ones drop it.
-function addThinkingMessage() {
-  const { bubbleIn, speed, reduce } = chatSettings();
-  chatLog.querySelectorAll(".msg--ai").forEach((old) => old.remove());
+// One-line, affirmative answers about this expense (2 guests: $148.50 →
+// $74.25 per person, under the $75.00 Meals & Entertainment limit).
+function answerFor(question) {
+  const q = question.toLowerCase();
+  if (/receipt|attach/.test(q)) return "Yes — the receipt is attached and matches the $148.50 total.";
+  if (/per.?person|limit|guest|split/.test(q)) return "Yes — $74.25 per person, just under the $75.00 limit.";
+  if (/polic|allowed|rule|categor/.test(q)) return "Yes — it fits Meals & Entertainment and meets policy.";
+  if (/approv|ready|ok|good/.test(q)) return "Yes — everything checks out, so it's ready to approve.";
+  return "Yes — this expense meets policy and is ready for approval.";
+}
+
+// Swap the shimmering "Thinking…" for the answer. The two states share a
+// slight blur at the crossover so it reads as one line resolving rather
+// than two texts swapping (out fast, in slower).
+function resolveThinking(row, instant) {
+  if (!row.isConnected || !row.classList.contains("msg--thinking")) return;
+  row.classList.remove("msg--thinking");
+  const p = row.querySelector("p");
+  const { answerSwap, speed, reduce } = chatSettings();
+  // Usually the same height as "Thinking…"; if it wraps, the chat grows smoothly.
+  const showAnswer = () => resizeToContent(() => (p.textContent = row.dataset.answer));
+  if (instant || reduce) {
+    showAnswer();
+    return;
+  }
+  const out = answerSwap * 0.4 * speed;
+  animate(p, { opacity: [1, 0], filter: ["blur(0px)", "blur(2px)"] }, { duration: out, ease: EASE_OUT }).then(() => {
+    if (!p.isConnected) return;
+    showAnswer();
+    animate(
+      p,
+      { opacity: [0, 1], filter: ["blur(2px)", "blur(0px)"], transform: ["translateY(2px)", "translateY(0px)"] },
+      { duration: answerSwap * 0.6 * speed, ease: EASE_OUT }
+    );
+  });
+}
+
+// The "Thinking…" line; returns its row and a function that fades it in
+// (on the inner nodes, so it doesn't fight the row's height animation).
+function thinkingMessage(question) {
+  const { thinkingIn, speed, reduce } = chatSettings();
   const row = document.createElement("div");
-  row.className = "msg msg--ai";
+  row.className = "msg msg--ai msg--thinking";
+  row.dataset.answer = answerFor(question);
   const avatar = document.createElement("span");
   avatar.className = "msg__avatar";
   avatar.innerHTML = '<img src="assets/sparkle.svg" width="12" height="12" alt="" />';
   const p = document.createElement("p");
   p.innerHTML = '<span class="t-shimmer" data-text="Thinking…">Thinking…</span>';
   row.append(avatar, p);
-  chatLog.append(row);
-  if (!reduce) {
-    Object.assign(row.style, { opacity: 0, transform: "translateY(4px)" });
-    animate(row, { opacity: 1, transform: "translateY(0px)" }, { duration: bubbleIn * speed, ease: EASE_OUT });
-  }
-  resizeToContent();
+  if (reduce) return { row, reveal() {} };
+  [avatar, p].forEach((el) => Object.assign(el.style, { opacity: 0, transform: "translateY(4px)" }));
+  return {
+    row,
+    reveal: () =>
+      animate([avatar, p], { opacity: 1, transform: "translateY(0px)" }, { duration: thinkingIn * speed, ease: EASE_OUT }),
+  };
 }
 
+// The question and "Thinking…" arrive together: one growth of the chat,
+// with the thinking line's content a beat behind the bubble (Chat → Thinking
+// Stagger) so it still reads as question, then reply.
 function ask(question) {
   const text = question.trim();
   if (!text) return;
-  const { thinkingDelay, speed, reduce } = chatSettings();
+  const { thinkingStagger, thinkingFor, speed, reduce } = chatSettings();
   updateSend();
-  addUserMessage(text);
-  later(addThinkingMessage, reduce ? 0 : thinkingDelay * speed);
+  // A question still thinking gets its answer now (no rows removed, so
+  // nothing jumps).
+  chatLog.querySelectorAll(".msg--thinking").forEach((row) => resolveThinking(row, true));
+  const asked = userMessage(text);
+  const thinking = thinkingMessage(text);
+  appendMessages([asked.row, thinking.row]);
+  asked.reveal();
+  later(thinking.reveal, reduce ? 0 : thinkingStagger * speed);
+  later(() => resolveThinking(thinking.row), reduce ? 0.6 : thinkingFor * speed);
 }
 
 // Type the demo question into the field and stop there — it isn't sent; the
@@ -878,6 +1003,8 @@ function onChatOpened(revealSeconds) {
 function settleChat() {
   chatTimers.forEach(clearTimeout);
   chatTimers = [];
+  // Leaving mid-thought: answer now, so reopening never shows a stuck line.
+  chatLog.querySelectorAll(".msg--thinking").forEach((row) => resolveThinking(row, true));
   if (demoTyping) {
     demoTyping = false;
     chatInput.value = "";
@@ -887,13 +1014,15 @@ function settleChat() {
 
 function replayChatDemo() {
   settleChat();
-  chatLog.replaceChildren();
   demoPlayed = false;
   if (openSection === "chat") {
-    resizeToContent();
+    openingRows.clear();
+    resizeToContent(() => chatLog.replaceChildren());
     playDemo(0.2);
-  } else if (isExpanded()) {
-    setSection("chat");
+  } else {
+    openingRows.clear();
+    chatLog.replaceChildren();
+    if (isExpanded()) setSection("chat");
   }
 }
 
